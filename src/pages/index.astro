@@ -1,0 +1,273 @@
+---
+import { getCollection } from 'astro:content';
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import LinkGrid from '../components/LinkGrid.astro';
+import PostCardGrid from '../components/PostCardGrid.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import SeriesProgress from '../components/SeriesProgress.astro';
+import { HOME_INTRO, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { getAllSeries } from '../lib/series';
+
+const RECENT_POSTS = 3;
+const RECENT_LINKS = 3;
+const SERIES_SHOWN = 3; // 시리즈가 늘어도 홈 첫 화면 높이가 늘지 않게 최근 3개만 보여 준다
+
+const allPosts = await getCollection('blog');
+const posts = allPosts
+	.toSorted((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf() || b.id.localeCompare(a.id))
+	.slice(0, RECENT_POSTS);
+const links = (await getCollection('links'))
+	.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+	.slice(0, RECENT_LINKS);
+const series = await getAllSeries(allPosts);
+---
+
+<!doctype html>
+<html lang="ko">
+	<head>
+		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<!--
+			시작 화면: 오픈카(메르세데스-AMG SL 43)를 삼각형 조각으로 만들어 블로그 앞에 보여 준다. 누르면 운전석에 앉아 달려 나가며 블로그가 열린다.
+			이 탭에서 처음 들어왔을 때(동작 줄이기 설정이면 건너뜀)와 헤더의 시작 화면 버튼으로 왔을 때만 나온다.
+			첫 그림 전에 표시해 블로그가 먼저 번쩍 보이지 않게 한다. 코드는 work/agent-engine/js/car-splash.js에 있다.
+		-->
+		<script is:inline>
+			try {
+				var s = sessionStorage.getItem('splash');
+				if (s === 'open' || (s === null && !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+					document.documentElement.classList.add('splash-on');
+					// 시작 화면 스크립트를 못 받으면 빈 화면에 갇히지 않게 블로그를 보여 준다
+					setTimeout(function () {
+						if (!window.__splashBoot) document.documentElement.classList.remove('splash-on');
+					}, 6000);
+				}
+			} catch (e) {}
+		</script>
+		<script is:inline type="importmap">
+			{ "imports": { "three": "/agent-engine/vendor/three/three.module.js", "three/addons/": "/agent-engine/vendor/three/addons/" } }
+		</script>
+		<style is:inline>
+			/* 블로그 위를 덮는 전체 화면. 바탕은 블로그 바탕색 그대로다(라이트 흰색, 다크 어두운색). */
+			#splash { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--c-bg); cursor: pointer; outline: none; }
+			html.splash-on { overflow: hidden; }
+			html.splash-on #splash { display: block; }
+			#splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+		</style>
+	</head>
+	<body>
+		<div id="splash" role="button" tabindex="0" aria-label="시작 화면. 누르면 블로그로 들어간다.">
+			<canvas id="splash-gl" aria-hidden="true"></canvas>
+		</div>
+		<Header />
+		<main class="home container">
+			{
+				series.length > 0 && (
+					<div class="series-rail">
+						<div class="series-rail-sticky">
+							<SeriesProgress series={series} />
+						</div>
+					</div>
+				)
+			}
+			<section class="hero">
+				<div class="intro">
+					<p class="label">{HOME_INTRO.label}</p>
+					<h1>{HOME_INTRO.title.map((line, i) => (i === 0 ? line : <><br />{line}</>))}</h1>
+					<p style="white-space: pre-line;">{HOME_INTRO.lead}</p>
+					<div class="btn-row">
+						<a class="btn btn-primary" href="/blog/">블로그 읽기</a>
+						<a class="btn btn-secondary" href="/about/">소개 더 보기</a>
+					</div>
+					{series.length > 0 && <div class="series-inline"><SeriesProgress series={series.slice(0, SERIES_SHOWN)} /></div>}
+				</div>
+				<iframe
+					class="widget"
+					src="/agent-engine-widget/"
+					title="에이전트 루프를 4기통 엔진에 빗댄 3D 모형. 끌어서 회전하고 누르면 엔진 페이지로 이동한다."
+				></iframe>
+			</section>
+
+			<section class="block">
+				<SectionHeader title="최근 글" href="/blog/" linkLabel="전체 글 보기" />
+				{posts.length > 0 ? <PostCardGrid posts={posts} /> : <p class="empty">아직 글이 없습니다.</p>}
+			</section>
+
+			<section class="block last">
+				<SectionHeader title="스크랩" href="/links/" linkLabel="전체 스크랩 보기" />
+				{links.length > 0 ? <LinkGrid links={links} showTags={false} /> : <p class="empty">아직 스크랩이 없습니다.</p>}
+			</section>
+		</main>
+		<Footer />
+		<script
+			is:inline
+			type="module"
+			src="/agent-engine/js/splash-boot.js?v=4c5a87b9"
+			onerror="document.documentElement.classList.remove('splash-on')"></script>
+	</body>
+</html>
+
+<style>
+	/* 홈은 1200px 틀을 그대로 쓴다(전역 main의 720px 폭을 덮어쓴다) */
+	.home {
+		width: auto;
+		max-width: var(--container-max);
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+	.hero {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 48px;
+		padding: 96px 0 64px;
+		border-bottom: 1px solid var(--c-divider);
+	}
+	.intro {
+		flex: 999 1 560px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+	}
+	.widget {
+		/* 정사각형 300px 엔진 상자. 좌우 45px씩 띄워 원래 오른쪽 열 폭(390px)을 그대로 쓰고, 소개글 폭은 건드리지 않는다 */
+		flex: 1 1 300px;
+		min-width: 0;
+		height: 300px;
+		margin: 16px 45px 0;
+		border: 0;
+		background: transparent;
+	}
+	.series-inline {
+		max-width: 420px;
+		margin-top: 8px;
+	}
+	/* 1200px 틀 오른쪽 바깥 여백이 충분한 넓은 화면에서만, 시리즈 목록을 그 여백에 세로로 길게 두고 스크롤을 따라오게 한다 */
+	.series-rail {
+		display: none;
+	}
+	@media (min-width: 1680px) {
+		.home {
+			position: relative;
+		}
+		.series-inline {
+			display: none;
+		}
+		.series-rail {
+			display: block;
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: calc(100% - var(--container-pad) + 24px); /* .home 안쪽 여백만큼 안쪽에서 시작하므로 보정 */
+			width: 200px;
+		}
+		/* 스크롤을 곧바로 따라가지 않고, 아래 스크립트가 조금 늦게 미끄러지듯 따라오게 한다 */
+		.series-rail-sticky {
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			max-height: calc(100vh - 120px);
+			overflow-y: auto;
+			will-change: transform;
+		}
+		.series-rail :global(.row) {
+			flex-wrap: wrap;
+			gap: 4px 12px;
+		}
+	}
+	.label {
+		margin: 0;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.5px;
+		color: var(--c-text-muted);
+	}
+	h1 {
+		margin: 0;
+		font-size: 56px;
+		line-height: 1.15;
+		letter-spacing: -1.5px;
+	}
+	.lead {
+		margin: 0;
+		max-width: 620px;
+		font-size: 18px;
+		line-height: 1.7;
+		color: var(--c-text-secondary);
+	}
+	.btn-row {
+		padding-top: 8px;
+	}
+	.block {
+		display: flex;
+		flex-direction: column;
+		gap: 28px;
+		padding: 64px 0;
+	}
+	.block.last {
+		padding-top: 0;
+		padding-bottom: 96px;
+	}
+	.empty {
+		color: var(--c-text-muted);
+	}
+	@media (max-width: 720px) {
+		.hero {
+			gap: 36px;
+			padding: 48px 0 48px;
+		}
+		h1 {
+			font-size: 34px;
+			line-height: 1.2;
+			letter-spacing: -1px;
+		}
+		.lead {
+			font-size: 16px;
+		}
+		.block {
+			gap: 20px;
+			padding: 48px 0;
+		}
+		.block.last {
+			padding-bottom: 56px;
+		}
+	}
+</style>
+
+<script>
+	// 시리즈 목록이 스크롤을 부드럽게 뒤따라 내려오게 한다(1680px 이상에서만 보이는 오른쪽 여백 목록).
+	const rail = document.querySelector<HTMLElement>('.series-rail');
+	const card = document.querySelector<HTMLElement>('.series-rail-sticky');
+	if (rail && card) {
+		const TOP_GAP = 96; // 화면 위에서 떨어진 거리
+		const FOLLOW = 0.08; // 한 프레임에 남은 거리의 8%만큼 따라간다. 작을수록 느긋하게 끌려온다
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		let y = 0;
+		let running = false;
+		const target = () => {
+			const railTop = rail.getBoundingClientRect().top + scrollY;
+			const max = Math.max(0, rail.offsetHeight - card.offsetHeight);
+			return Math.min(Math.max(scrollY + TOP_GAP - railTop, 0), max);
+		};
+		const step = () => {
+			const t = target();
+			y = reduce || Math.abs(t - y) < 0.3 ? t : y + (t - y) * FOLLOW;
+			card.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+			if (y !== t) requestAnimationFrame(step);
+			else running = false;
+		};
+		const kick = () => {
+			if (!running && rail.offsetParent !== null) {
+				running = true;
+				requestAnimationFrame(step);
+			}
+		};
+		y = target();
+		card.style.transform = `translate3d(0, ${y}px, 0)`;
+		addEventListener('scroll', kick, { passive: true });
+		addEventListener('resize', kick);
+	}
+</script>

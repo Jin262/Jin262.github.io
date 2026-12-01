@@ -1,0 +1,8 @@
+url: "https://code.claude.com/docs/en/best-practices"
+title: "Best practices for Claude Code"
+source: "Anthropic"
+image: "../../assets/links/2026-11-25-Claude-Code-Docs.png"
+summary: "클로드 코드의 한계를 보완하기 위해 맥락과 검증 수단을 제공하고, 예외 없는 규칙은 시스템 차원에서 강제하는 모범 사례를 정리한다."
+comment: "CLAUDE.md는 가이드라인을 위한 것이며, 클로드는 가이드라인이 적용되지 않는다고 스스로 판단할 수 있다고 한다."
+tags: ["ai", "claude-code"]
+date: 2026-11-25T17:35:03+09:00
